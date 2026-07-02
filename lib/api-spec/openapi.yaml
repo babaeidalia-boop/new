@@ -1,22 +1,35 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Boutique88 e-commerce API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: categories
+    description: Category management
+  - name: sizes
+    description: Size management
+  - name: products
+    description: Product management
+  - name: orders
+    description: Order management
+  - name: users
+    description: User management
+  - name: dashboard
+    description: Dashboard analytics
+  - name: discounts
+    description: Discount management
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +37,1168 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── CATEGORIES ──────────────────────────────────────────────────────────────
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories (flat list with parent info)
+      parameters:
+        - name: parentId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Categories list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/tree:
+    get:
+      operationId: getCategoryTree
+      tags: [categories]
+      summary: Get nested category tree
+      responses:
+        "200":
+          description: Category tree
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryTree"
+
+  /categories/{id}:
+    get:
+      operationId: getCategory
+      tags: [categories]
+      summary: Get category by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+    patch:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Update a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── SIZES ───────────────────────────────────────────────────────────────────
+  /sizes:
+    get:
+      operationId: listSizes
+      tags: [sizes]
+      summary: List all sizes
+      responses:
+        "200":
+          description: Sizes list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Size"
+    post:
+      operationId: createSize
+      tags: [sizes]
+      summary: Create a size
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SizeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Size"
+
+  /sizes/{id}:
+    delete:
+      operationId: deleteSize
+      tags: [sizes]
+      summary: Delete a size
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── PRODUCTS ─────────────────────────────────────────────────────────────────
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List products with filters and pagination
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: inStock
+          in: query
+          required: false
+          schema:
+            type: ["boolean", "null"]
+        - name: lowStock
+          in: query
+          required: false
+          schema:
+            type: ["boolean", "null"]
+      responses:
+        "200":
+          description: Products paginated list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPaginatedList"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/low-stock:
+    get:
+      operationId: getLowStockProducts
+      tags: [products]
+      summary: Get products with stock below threshold
+      responses:
+        "200":
+          description: Low stock products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LowStockItem"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get product details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /products/{id}/variants:
+    post:
+      operationId: addProductVariant
+      tags: [products]
+      summary: Add a variant (color+size combination) to a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VariantInput"
+      responses:
+        "201":
+          description: Variant created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Variant"
+
+  /products/{id}/variants/{variantId}:
+    patch:
+      operationId: updateProductVariant
+      tags: [products]
+      summary: Update a variant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VariantUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Variant"
+    delete:
+      operationId: deleteProductVariant
+      tags: [products]
+      summary: Delete a variant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── ORDERS ───────────────────────────────────────────────────────────────────
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List orders with filters and pagination
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: dateTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Orders paginated list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPaginatedList"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create an order (test/seed)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/status:
+    patch:
+      operationId: updateOrderStatus
+      tags: [orders]
+      summary: Update order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  # ── USERS ────────────────────────────────────────────────────────────────────
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users with search and pagination
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: inactiveDays
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+          description: Filter users inactive for N days
+      responses:
+        "200":
+          description: Users paginated list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPaginatedList"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}/send-discount:
+    post:
+      operationId: sendDiscountToUser
+      tags: [users]
+      summary: Send a targeted discount code to a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendDiscountInput"
+      responses:
+        "201":
+          description: Discount sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discount"
+
+  # ── DASHBOARD ────────────────────────────────────────────────────────────────
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard KPIs
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/sales:
+    get:
+      operationId: getDashboardSales
+      tags: [dashboard]
+      summary: Get sales data for charts
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [daily, monthly, yearly]
+      responses:
+        "200":
+          description: Sales data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalesDataPoint"
+
+  /dashboard/top-products:
+    get:
+      operationId: getTopProducts
+      tags: [dashboard]
+      summary: Top selling products
+      responses:
+        "200":
+          description: Top products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopProduct"
+
+  /dashboard/category-breakdown:
+    get:
+      operationId: getCategoryBreakdown
+      tags: [dashboard]
+      summary: Sales breakdown by category
+      responses:
+        "200":
+          description: Category breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryBreakdown"
+
+  # ── DISCOUNTS ────────────────────────────────────────────────────────────────
+  /discounts:
+    get:
+      operationId: listDiscounts
+      tags: [discounts]
+      summary: List all discounts
+      responses:
+        "200":
+          description: Discounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Discount"
+    post:
+      operationId: createDiscount
+      tags: [discounts]
+      summary: Create a discount code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscountInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discount"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    # ── CATEGORY ──────────────────────────────────────────────────────────────
+    Category:
+      type: object
+      required: [id, name, level, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: ["string", "null"]
+        level:
+          type: integer
+        parentId:
+          type: ["integer", "null"]
+        parentName:
+          type: ["string", "null"]
+        productCount:
+          type: integer
+        createdAt:
+          type: string
+
+    CategoryTree:
+      type: object
+      required: [id, name, level]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: ["string", "null"]
+        level:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTree"
+
+    CategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+
+    CategoryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+
+    # ── SIZE ──────────────────────────────────────────────────────────────────
+    Size:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        createdAt:
+          type: string
+
+    SizeInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+
+    # ── PRODUCT ───────────────────────────────────────────────────────────────
+    Variant:
+      type: object
+      required: [id, color, stock]
+      properties:
+        id:
+          type: integer
+        color:
+          type: string
+        colorHex:
+          type: ["string", "null"]
+        sizeId:
+          type: ["integer", "null"]
+        sizeName:
+          type: ["string", "null"]
+        price:
+          type: ["number", "null"]
+        discountType:
+          type: ["string", "null"]
+        discountValue:
+          type: ["number", "null"]
+        stock:
+          type: integer
+        images:
+          type: array
+          items:
+            type: string
+
+    VariantInput:
+      type: object
+      required: [color, stock]
+      properties:
+        color:
+          type: string
+        colorHex:
+          type: string
+        sizeId:
+          type: ["integer", "null"]
+        price:
+          type: ["number", "null"]
+        discountType:
+          type: ["string", "null"]
+        discountValue:
+          type: ["number", "null"]
+        stock:
+          type: integer
+
+    VariantUpdate:
+      type: object
+      properties:
+        color:
+          type: string
+        colorHex:
+          type: string
+        sizeId:
+          type: ["integer", "null"]
+        price:
+          type: ["number", "null"]
+        discountType:
+          type: ["string", "null"]
+        discountValue:
+          type: ["number", "null"]
+        stock:
+          type: integer
+
+    ProductImage:
+      type: object
+      required: [id, url, color]
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        color:
+          type: string
+
+    Product:
+      type: object
+      required: [id, name, slug, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: ["string", "null"]
+        categoryId:
+          type: ["integer", "null"]
+        categoryName:
+          type: ["string", "null"]
+        basePrice:
+          type: ["number", "null"]
+        isActive:
+          type: boolean
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/Variant"
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImage"
+        totalStock:
+          type: integer
+        createdAt:
+          type: string
+
+    ProductInput:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: ["integer", "null"]
+        basePrice:
+          type: ["number", "null"]
+        isActive:
+          type: boolean
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: ["integer", "null"]
+        basePrice:
+          type: ["number", "null"]
+        isActive:
+          type: boolean
+
+    ProductPaginatedList:
+      type: object
+      required: [items, total, page, limit, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+
+    LowStockItem:
+      type: object
+      required: [productId, productName, variantId, color, stock]
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        variantId:
+          type: integer
+        color:
+          type: string
+        sizeName:
+          type: ["string", "null"]
+        stock:
+          type: integer
+
+    # ── ORDER ─────────────────────────────────────────────────────────────────
+    OrderItem:
+      type: object
+      required: [id, productName, quantity, price]
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        variantId:
+          type: ["integer", "null"]
+        color:
+          type: ["string", "null"]
+        sizeName:
+          type: ["string", "null"]
+        quantity:
+          type: integer
+        price:
+          type: number
+
+    Order:
+      type: object
+      required: [id, orderNumber, status, total, createdAt]
+      properties:
+        id:
+          type: integer
+        orderNumber:
+          type: string
+        userId:
+          type: ["integer", "null"]
+        userName:
+          type: ["string", "null"]
+        userPhone:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending_payment, preparing, shipped]
+        total:
+          type: number
+        trackingCode:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        createdAt:
+          type: string
+
+    OrderInput:
+      type: object
+      required: [userId, items]
+      properties:
+        userId:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            required: [variantId, quantity, price]
+            properties:
+              variantId:
+                type: integer
+              quantity:
+                type: integer
+              price:
+                type: number
+
+    OrderStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending_payment, preparing, shipped]
+        trackingCode:
+          type: ["string", "null"]
+
+    OrderPaginatedList:
+      type: object
+      required: [items, total, page, limit, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+
+    # ── USER ──────────────────────────────────────────────────────────────────
+    User:
+      type: object
+      required: [id, name, phone, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        totalOrders:
+          type: integer
+        totalSpent:
+          type: number
+        lastOrderDate:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        discounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Discount"
+
+    UserPaginatedList:
+      type: object
+      required: [items, total, page, limit, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+
+    # ── DISCOUNT ──────────────────────────────────────────────────────────────
+    Discount:
+      type: object
+      required: [id, code, type, value, createdAt]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        type:
+          type: string
+          enum: [percentage, fixed, free_shipping]
+        value:
+          type: number
+        userId:
+          type: ["integer", "null"]
+        usedAt:
+          type: ["string", "null"]
+        expiresAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    DiscountInput:
+      type: object
+      required: [code, type, value]
+      properties:
+        code:
+          type: string
+        type:
+          type: string
+          enum: [percentage, fixed, free_shipping]
+        value:
+          type: number
+        userId:
+          type: ["integer", "null"]
+        expiresAt:
+          type: ["string", "null"]
+
+    SendDiscountInput:
+      type: object
+      required: [type, value]
+      properties:
+        type:
+          type: string
+          enum: [percentage, fixed, free_shipping]
+        value:
+          type: number
+        expiresAt:
+          type: ["string", "null"]
+
+    # ── DASHBOARD ─────────────────────────────────────────────────────────────
+    DashboardSummary:
+      type: object
+      required: [totalRevenue, totalOrders, totalProducts, totalUsers, pendingOrders, lowStockCount]
+      properties:
+        totalRevenue:
+          type: number
+        totalOrders:
+          type: integer
+        totalProducts:
+          type: integer
+        totalUsers:
+          type: integer
+        pendingOrders:
+          type: integer
+        lowStockCount:
+          type: integer
+        revenueGrowth:
+          type: number
+        ordersGrowth:
+          type: number
+
+    SalesDataPoint:
+      type: object
+      required: [label, revenue, orders]
+      properties:
+        label:
+          type: string
+        revenue:
+          type: number
+        orders:
+          type: integer
+
+    TopProduct:
+      type: object
+      required: [productId, productName, totalSold, totalRevenue]
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        totalSold:
+          type: integer
+        totalRevenue:
+          type: number
+
+    CategoryBreakdown:
+      type: object
+      required: [categoryName, revenue, percentage]
+      properties:
+        categoryName:
+          type: string
+        revenue:
+          type: number
+        percentage:
+          type: number

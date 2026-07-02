@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Boutique88 Store"
+version = "1.0.0"
+id = "artifacts/boutique88"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18587
+
+[services.development]
+run = "pnpm --filter @workspace/boutique88 run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/boutique88", "run", "build" ]
+publicDir = "artifacts/boutique88/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18587"
+BASE_PATH = "/"

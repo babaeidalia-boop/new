@@ -1,0 +1,83 @@
+Planning product variant system design (28 seconds)
+این یک بازسازی بزرگ است. بذار اول یک نقشه‌ی دقیق داشته باشم:
+
+
+4 actions
+خیلی خب — این یک پروژه بزرگه. بذار یک session plan بسازم و بعد موازی کار کنم:
+
+
+4 actions
+این یه پروژه بزرگه — دارم یه session plan می‌سازم و موازی روی همه بخش‌ها کار می‌کنم.
+
+
+Proposed plan
+
+Planning backend and frontend setup (5 seconds)
+دارم موازی روی backend و Next.js کار می‌کنم:
+
+
+4 actions
+خیلی خب. این پروژه خیلی بزرگه — دارم بک‌اند رو توسعه می‌دم و Next.js رو موازی می‌سازم:
+
+Backend: sizes, per-user discounts, inactive users, order export, file upload
+Frontend: Next.js جدید با همه فیچرها
+
+
+3 actions
+دارم همه فایل‌ها رو موازی می‌نویسم:
+
+
+13 actions
+دارم ادامه می‌دم — همه فایل‌ها رو موازی می‌نویسم:
+
+
+8 actions
+دارم بک‌اند رو نصب و Next.js رو همزمان می‌سازم:
+
+
+3 actions
+حالا Next.js رو می‌سازم. از اونجایی که createArtifact فقط Vite/Expo رو پشتیبانی می‌کنه، Next.js رو دستی می‌سازم:
+
+
+3 actions
+دارم Next.js رو می‌سازم — همه config و packages رو یکجا:
+
+
+8 actions
+دارم ادامه می‌دم — core فایل‌های Next.js رو موازی می‌نویسم:
+
+
+5 actions
+دارم ادامه می‌دم — Admin Layout، UI Components، و صفحات اصلی رو همزمان می‌نویسم:
+
+
+7 actions
+دارم ادامه می‌دم — همه صفحات admin رو موازی می‌نویسم:
+
+
+6 actions
+دارم ادامه می‌دم — صفحه محصولات (پیچیده‌ترین) رو می‌نویسم:
+
+
+6 actions
+دارم ادامه می‌دم — backend رو restart می‌کنم و Next.js dependencies رو نصب می‌کنم:
+
+
+3 actions
+Next.js توسط محیط Replit بلاک می‌شه (package firewall). پس:
+
+کدهای Next.js آماده‌ست و در tar.gz خواهد بود — کاربر می‌تونه روی سرور خودش نصب کنه
+Preview زنده رو با همان React+Vite کاملاً enhance می‌کنم
+بذار ابتدا وضعیت بک‌اند رو چک کنم و سپس admin panel رو کاملاً بازسازی کنم:
+
+
+2 actions
+بک‌اند عالی کار می‌کنه! بذار bug موجود در settings رو fix کنم و admin panel رو کاملاً بازسازی کنم:
+
+
+5 actions
+دارم admin panel رو بازسازی می‌کنم — اول settings bug رو fix می‌کنم و سایر صفحات رو می‌خونم:
+
+
+11 actions
+دارم همه admin pages رو یک‌جا بازسازی می‌کنم. اول باید router و AdminLayout رو ببینم:
