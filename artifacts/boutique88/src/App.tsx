@@ -5,16 +5,25 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { AdminLayout } from "@/components/layout";
 import { DashboardPage } from "@/pages/dashboard";
+import { ProductsPage } from "@/pages/products";
+import { ProductFormPage } from "@/pages/product-form";
+import { CategoriesPage } from "@/pages/categories";
+import { SizesPage } from "@/pages/sizes";
+import { OrdersPage } from "@/pages/orders";
+import { OrderDetailPage } from "@/pages/order-detail";
+import { UsersPage } from "@/pages/users";
+import { UserDetailPage } from "@/pages/user-detail";
+import { LowStockPage } from "@/pages/low-stock";
+import { DiscountsPage } from "@/pages/discounts";
 import { useEffect } from "react";
 
 const queryClient = new QueryClient();
 
-// Add dir="rtl" to document root
 function RtlSetup({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dir = "rtl";
     document.documentElement.lang = "fa";
-    document.documentElement.classList.add("dark"); // Force dark mode for this theme
+    document.documentElement.classList.add("dark");
   }, []);
   return <>{children}</>;
 }
@@ -30,13 +39,59 @@ function Router() {
           <DashboardPage />
         </AdminLayout>
       </Route>
-      {/* Fallback for unbuilt pages */}
-      <Route path="/admin/:page*">
+      <Route path="/admin/products/new">
         <AdminLayout>
-          <div className="flex flex-col items-center justify-center h-[50vh] text-center">
-            <h2 className="text-2xl font-bold mb-2">در حال ساخت</h2>
-            <p className="text-muted-foreground">این صفحه به زودی آماده می‌شود.</p>
-          </div>
+          <ProductFormPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/products/:id">
+        <AdminLayout>
+          <ProductFormPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/products">
+        <AdminLayout>
+          <ProductsPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/categories">
+        <AdminLayout>
+          <CategoriesPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/sizes">
+        <AdminLayout>
+          <SizesPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/orders/:id">
+        <AdminLayout>
+          <OrderDetailPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/orders">
+        <AdminLayout>
+          <OrdersPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/users/:id">
+        <AdminLayout>
+          <UserDetailPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/users">
+        <AdminLayout>
+          <UsersPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/low-stock">
+        <AdminLayout>
+          <LowStockPage />
+        </AdminLayout>
+      </Route>
+      <Route path="/admin/discounts">
+        <AdminLayout>
+          <DiscountsPage />
         </AdminLayout>
       </Route>
       <Route component={NotFound} />
