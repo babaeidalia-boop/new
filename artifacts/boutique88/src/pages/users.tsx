@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Eye, Users, Gift } from "lucide-react";
+import { Search, Eye, Users, Gift, Download, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const PAGE_SIZE = 20;
@@ -28,6 +28,9 @@ export function UsersPage() {
   const [page, setPage] = useState(1);
   const [discountModal, setDiscountModal] = useState<{ id: number; name: string } | null>(null);
   const [discountForm, setDiscountForm] = useState({ type: "percentage", value: "" });
+  const [bulkModal, setBulkModal] = useState(false);
+  const [bulkForm, setBulkForm] = useState({ type: "percentage", value: "", inactiveDays: "30", percent: "100" });
+  const [bulkSending, setBulkSending] = useState(false);
 
   const params = {
     page,
@@ -60,13 +63,68 @@ export function UsersPage() {
     );
   }
 
+  async function handleBulkDiscount() {
+    if (!bulkForm.value) return;
+    setBulkSending(true);
+    try {
+      const body: any = {
+        type: bulkForm.type,
+        value: Number(bulkForm.value),
+        inactiveDays: bulkForm.inactiveDays ? Number(bulkForm.inactiveDays) : undefined,
+        percent: Number(bulkForm.percent),
+      };
+      const r = await fetch("/api/users/bulk-discount", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await r.json();
+      if (r.ok) {
+        toast({ title: `تخفیف برای ${data.sent} کاربر ارسال شد` });
+        setBulkModal(false);
+        setBulkForm({ type: "percentage", value: "", inactiveDays: "30", percent: "100" });
+      } else {
+        toast({ title: data.error || "خطا در ارسال", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "خطا در ارسال", variant: "destructive" });
+    } finally {
+      setBulkSending(false);
+    }
+  }
+
+  function handleExport() {
+    const qs = new URLSearchParams();
+    if (inactiveDays !== "all") qs.set("inactiveDays", inactiveDays);
+    window.open(`/api/users/export?${qs.toString()}`, "_blank");
+  }
+
   const totalPages = data?.totalPages || 1;
+
+  const roleMap: Record<string, { label: string; color: string }> = {
+    super_admin: { label: "سوپر ادمین", color: "bg-amber-500/20 text-amber-400 border-amber-400/30" },
+    order_admin: { label: "مدیر سفارش", color: "bg-blue-500/20 text-blue-400 border-blue-400/30" },
+    customer: { label: "مشتری", color: "bg-muted text-muted-foreground border-border" },
+  };
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">کاربران</h1>
-        <p className="text-muted-foreground text-sm">مدیریت و مشاهده کاربران فروشگاه</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">کاربران</h1>
+          <p className="text-muted-foreground text-sm">مدیریت و مشاهده کاربران فروشگاه</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="gap-2" onClick={handleExport}>
+            <Download className="h-4 w-4" />
+            خروجی CSV
+          </Button>
+          <Button size="sm" className="gap-2 bg-amber-500 hover:bg-amber-600 text-white" onClick={() => setBulkModal(true)}>
+            <Send className="h-4 w-4" />
+            تخفیف انبوه
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -116,6 +174,7 @@ export function UsersPage() {
                   <tr className="border-b border-border bg-muted/50">
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">نام</th>
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">تلفن</th>
+                    <th className="px-4 py-3 text-right font-medium text-muted-foreground">نقش</th>
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">سفارشات</th>
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">خرید کل</th>
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">آخرین سفارش</th>
@@ -123,41 +182,47 @@ export function UsersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(data?.items || []).map((user) => (
-                    <tr key={user.id} className="border-b border-border hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="font-medium">{user.name}</div>
-                        {user.email && <div className="text-xs text-muted-foreground">{user.email}</div>}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-sm" dir="ltr">{user.phone}</td>
-                      <td className="px-4 py-3">{user.totalOrders}</td>
-                      <td className="px-4 py-3 font-bold">{(user.totalSpent ?? 0).toLocaleString()} ت</td>
-                      <td className="px-4 py-3 text-muted-foreground text-xs">
-                        {user.lastOrderDate
-                          ? new Date(user.lastOrderDate).toLocaleDateString("fa-IR")
-                          : "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1">
-                          <Link href={`/admin/users/${user.id}`}>
-                            <Button variant="outline" size="sm" className="gap-1 text-xs h-7">
-                              <Eye className="h-3 w-3" />
-                              پروفایل
+                  {(data?.items || []).map((user: any) => {
+                    const r = roleMap[user.role] || { label: user.role, color: "" };
+                    return (
+                      <tr key={user.id} className="border-b border-border hover:bg-muted/30 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="font-medium">{user.name}</div>
+                          {user.email && <div className="text-xs text-muted-foreground">{user.email}</div>}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-sm" dir="ltr">{user.phone}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant="outline" className={`text-xs ${r.color}`}>{r.label}</Badge>
+                        </td>
+                        <td className="px-4 py-3">{user.totalOrders}</td>
+                        <td className="px-4 py-3 font-bold">{(user.totalSpent ?? 0).toLocaleString()} ت</td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs">
+                          {user.lastOrderDate
+                            ? new Date(user.lastOrderDate).toLocaleDateString("fa-IR")
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex gap-1">
+                            <Link href={`/admin/users/${user.id}`}>
+                              <Button variant="outline" size="sm" className="gap-1 text-xs h-7">
+                                <Eye className="h-3 w-3" />
+                                پروفایل
+                              </Button>
+                            </Link>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1 text-xs h-7 hover:text-amber-400 hover:border-amber-400"
+                              onClick={() => setDiscountModal({ id: user.id, name: user.name })}
+                            >
+                              <Gift className="h-3 w-3" />
+                              تخفیف
                             </Button>
-                          </Link>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1 text-xs h-7 hover:text-primary hover:border-primary"
-                            onClick={() => setDiscountModal({ id: user.id, name: user.name })}
-                          >
-                            <Gift className="h-3 w-3" />
-                            تخفیف
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -176,7 +241,7 @@ export function UsersPage() {
         </div>
       )}
 
-      {/* Discount Modal */}
+      {/* Individual Discount Modal */}
       <Dialog open={!!discountModal} onOpenChange={() => setDiscountModal(null)}>
         <DialogContent>
           <DialogHeader>
@@ -186,9 +251,7 @@ export function UsersPage() {
             <div className="space-y-2">
               <Label>نوع تخفیف</Label>
               <Select value={discountForm.type} onValueChange={(v) => setDiscountForm({ ...discountForm, type: v })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="percentage">درصدی</SelectItem>
                   <SelectItem value="fixed">مبلغ ثابت (تومان)</SelectItem>
@@ -212,10 +275,84 @@ export function UsersPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDiscountModal(null)}>انصراف</Button>
             <Button
+              className="bg-amber-500 hover:bg-amber-600 text-white"
               onClick={handleSendDiscount}
               disabled={discountForm.type !== "free_shipping" && !discountForm.value}
             >
               ارسال تخفیف
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Discount Modal */}
+      <Dialog open={bulkModal} onOpenChange={setBulkModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ارسال تخفیف انبوه</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-sm text-amber-400">
+              کد تخفیف اختصاصی برای گروهی از کاربران غیرفعال ایجاد می‌شود
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>فیلتر غیرفعال</Label>
+                <Select value={bulkForm.inactiveDays} onValueChange={(v) => setBulkForm({ ...bulkForm, inactiveDays: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">همه کاربران</SelectItem>
+                    <SelectItem value="30">غیرفعال ۳۰ روز</SelectItem>
+                    <SelectItem value="90">غیرفعال ۳ ماه</SelectItem>
+                    <SelectItem value="365">غیرفعال ۱ سال</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>درصد کاربران هدف</Label>
+                <Select value={bulkForm.percent} onValueChange={(v) => setBulkForm({ ...bulkForm, percent: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="100">همه (%۱۰۰)</SelectItem>
+                    <SelectItem value="50">نصف (%۵۰)</SelectItem>
+                    <SelectItem value="25">ربع (%۲۵)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>نوع تخفیف</Label>
+                <Select value={bulkForm.type} onValueChange={(v) => setBulkForm({ ...bulkForm, type: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="percentage">درصدی</SelectItem>
+                    <SelectItem value="fixed">مبلغ ثابت</SelectItem>
+                    <SelectItem value="free_shipping">ارسال رایگان</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {bulkForm.type !== "free_shipping" && (
+                <div className="space-y-2">
+                  <Label>مقدار {bulkForm.type === "percentage" ? "(%)" : "(تومان)"}</Label>
+                  <Input
+                    type="number"
+                    placeholder={bulkForm.type === "percentage" ? "مثلا 20" : "مثلا 50000"}
+                    value={bulkForm.value}
+                    onChange={(e) => setBulkForm({ ...bulkForm, value: e.target.value })}
+                    dir="ltr"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkModal(false)}>انصراف</Button>
+            <Button
+              className="bg-amber-500 hover:bg-amber-600 text-white gap-2"
+              onClick={handleBulkDiscount}
+              disabled={bulkSending || (bulkForm.type !== "free_shipping" && !bulkForm.value)}
+            >
+              {bulkSending && <div className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
+              ارسال تخفیف انبوه
             </Button>
           </DialogFooter>
         </DialogContent>

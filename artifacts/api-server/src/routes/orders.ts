@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { ordersTable, orderItemsTable, usersTable } from "@workspace/db";
-import { eq, ilike, and } from "drizzle-orm";
+import { eq, ilike, and, gte, lte } from "drizzle-orm";
 
 const router = Router();
 
@@ -53,21 +53,26 @@ router.get("/", async (req, res) => {
   const limit = Number(req.query.limit || 20);
   const search = req.query.search as string | undefined;
   const status = req.query.status as string | undefined;
-
-  const conditions: any[] = [];
-  if (search) conditions.push(ilike(ordersTable.orderNumber, `%${search}%`));
-  if (status) conditions.push(eq(ordersTable.status, status));
-
-  const whereClause = conditions.length ? and(...conditions) : undefined;
+  const dateFrom = req.query.dateFrom as string | undefined;
+  const dateTo = req.query.dateTo as string | undefined;
 
   const allOrders = await db.query.ordersTable.findMany({
-    where: whereClause as any,
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   });
 
-  const total = allOrders.length;
+  let filtered = allOrders;
+  if (search) filtered = filtered.filter((o) => o.orderNumber.toLowerCase().includes(search.toLowerCase()));
+  if (status) filtered = filtered.filter((o) => o.status === status);
+  if (dateFrom) filtered = filtered.filter((o) => o.createdAt >= new Date(dateFrom));
+  if (dateTo) {
+    const to = new Date(dateTo);
+    to.setHours(23, 59, 59, 999);
+    filtered = filtered.filter((o) => o.createdAt <= to);
+  }
+
+  const total = filtered.length;
   const totalPages = Math.ceil(total / limit);
-  const paged = allOrders.slice((page - 1) * limit, page * limit);
+  const paged = filtered.slice((page - 1) * limit, page * limit);
 
   const userIds = paged.map((o) => o.userId).filter(Boolean) as number[];
   const users =
@@ -93,6 +98,60 @@ router.get("/", async (req, res) => {
   });
 
   return res.json({ items, total, page, limit, totalPages });
+});
+
+router.get("/export", async (req, res) => {
+  const status = req.query.status as string | undefined;
+  const dateFrom = req.query.dateFrom as string | undefined;
+  const dateTo = req.query.dateTo as string | undefined;
+
+  const allOrders = await db.query.ordersTable.findMany({
+    orderBy: (t, { desc }) => [desc(t.createdAt)],
+  });
+
+  let filtered = allOrders;
+  if (status) filtered = filtered.filter((o) => o.status === status);
+  if (dateFrom) filtered = filtered.filter((o) => o.createdAt >= new Date(dateFrom));
+  if (dateTo) {
+    const to = new Date(dateTo);
+    to.setHours(23, 59, 59, 999);
+    filtered = filtered.filter((o) => o.createdAt <= to);
+  }
+
+  const userIds = filtered.map((o) => o.userId).filter(Boolean) as number[];
+  const users =
+    userIds.length > 0
+      ? await db.query.usersTable.findMany({ where: (t, { inArray }) => inArray(t.id, userIds) })
+      : [];
+  const userMap = Object.fromEntries(users.map((u) => [u.id, u]));
+
+  const statusMap: Record<string, string> = {
+    pending_payment: "در انتظار پرداخت",
+    processing: "در حال پردازش",
+    shipped: "ارسال شده",
+  };
+
+  const rows = filtered.map((o) => {
+    const user = o.userId ? userMap[o.userId] : null;
+    return [
+      o.orderNumber,
+      user?.name || "",
+      user?.phone || "",
+      statusMap[o.status] || o.status,
+      Number(o.total).toLocaleString("fa-IR"),
+      o.trackingCode || "",
+      new Date(o.createdAt).toLocaleDateString("fa-IR"),
+    ];
+  });
+
+  const header = ["شماره سفارش", "نام مشتری", "تلفن", "وضعیت", "مبلغ (تومان)", "کد رهگیری", "تاریخ"];
+  const csv = [header, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="orders-${Date.now()}.csv"`);
+  return res.send("\uFEFF" + csv);
 });
 
 router.get("/:id", async (req, res) => {

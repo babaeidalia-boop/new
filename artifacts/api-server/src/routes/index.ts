@@ -7,10 +7,12 @@ import ordersRouter from "./orders";
 import usersRouter from "./users";
 import discountsRouter from "./discounts";
 import dashboardRouter from "./dashboard";
+import authRouter from "./auth";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use("/auth", authRouter);
 router.use("/categories", categoriesRouter);
 router.use("/sizes", sizesRouter);
 router.use("/products", productsRouter);

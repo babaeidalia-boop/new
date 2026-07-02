@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { usersTable, ordersTable, discountsTable } from "@workspace/db";
-import { eq, ilike, and, sql, lt } from "drizzle-orm";
+import { eq, ilike, and, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -26,6 +26,7 @@ async function getUserFull(id: number) {
     name: user.name,
     phone: user.phone,
     email: user.email,
+    role: user.role,
     isActive: user.isActive,
     totalOrders,
     totalSpent,
@@ -50,17 +51,15 @@ router.get("/", async (req, res) => {
   const search = req.query.search as string | undefined;
   const inactiveDays = req.query.inactiveDays ? Number(req.query.inactiveDays) : undefined;
 
-  const conditions: any[] = [];
-  if (search) {
-    conditions.push(ilike(usersTable.name, `%${search}%`));
-  }
-
   const allUsers = await db.query.usersTable.findMany({
-    where: conditions.length ? (t, { ilike }) => ilike(t.name, `%${search}%`) : undefined,
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   });
 
   let users = allUsers;
+  if (search) {
+    const q = search.toLowerCase();
+    users = users.filter((u) => u.name.toLowerCase().includes(q) || u.phone.includes(q));
+  }
 
   if (inactiveDays) {
     const cutoff = new Date();
@@ -97,6 +96,7 @@ router.get("/", async (req, res) => {
       name: user.name,
       phone: user.phone,
       email: user.email,
+      role: user.role,
       isActive: user.isActive,
       totalOrders,
       totalSpent,
@@ -107,6 +107,109 @@ router.get("/", async (req, res) => {
   });
 
   return res.json({ items, total, page, limit, totalPages });
+});
+
+router.get("/export", async (req, res) => {
+  const inactiveDays = req.query.inactiveDays ? Number(req.query.inactiveDays) : undefined;
+
+  const allUsers = await db.query.usersTable.findMany({
+    orderBy: (t, { desc }) => [desc(t.createdAt)],
+  });
+
+  let users = allUsers;
+
+  if (inactiveDays) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - inactiveDays);
+    const recentOrders = await db.query.ordersTable.findMany({
+      where: (t, { gte }) => gte(t.createdAt, cutoff),
+    });
+    const activeUserIds = new Set(recentOrders.map((o) => o.userId).filter(Boolean));
+    users = users.filter((u) => !activeUserIds.has(u.id));
+  }
+
+  const allOrders = await db.query.ordersTable.findMany();
+  const ordersByUser: Record<number, any[]> = {};
+  for (const o of allOrders) {
+    if (o.userId) {
+      if (!ordersByUser[o.userId]) ordersByUser[o.userId] = [];
+      ordersByUser[o.userId].push(o);
+    }
+  }
+
+  const header = ["نام", "تلفن", "ایمیل", "نقش", "فعال", "تعداد سفارش", "مجموع خرید (تومان)", "تاریخ عضویت"];
+  const rows = users.map((u) => {
+    const userOrders = ordersByUser[u.id] || [];
+    const totalSpent = userOrders.reduce((sum: number, o: any) => sum + Number(o.total), 0);
+    const roleMap: Record<string, string> = {
+      super_admin: "سوپر ادمین",
+      order_admin: "مدیر سفارش",
+      customer: "مشتری",
+    };
+    return [
+      u.name,
+      u.phone,
+      u.email || "",
+      roleMap[u.role] || u.role,
+      u.isActive ? "بله" : "خیر",
+      userOrders.length,
+      totalSpent.toLocaleString("fa-IR"),
+      new Date(u.createdAt).toLocaleDateString("fa-IR"),
+    ];
+  });
+
+  const csv = [header, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="users-${Date.now()}.csv"`);
+  return res.send("\uFEFF" + csv);
+});
+
+router.post("/bulk-discount", async (req, res) => {
+  const { type, value, expiresAt, inactiveDays, percent } = req.body;
+  if (!type || value === undefined) {
+    return res.status(400).json({ error: "type and value are required" });
+  }
+
+  const allUsers = await db.query.usersTable.findMany({
+    where: (t, { eq }) => eq(t.isActive, true),
+  });
+
+  let targetUsers = allUsers;
+
+  if (inactiveDays) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - Number(inactiveDays));
+    const recentOrders = await db.query.ordersTable.findMany({
+      where: (t, { gte }) => gte(t.createdAt, cutoff),
+    });
+    const activeUserIds = new Set(recentOrders.map((o) => o.userId).filter(Boolean));
+    targetUsers = targetUsers.filter((u) => !activeUserIds.has(u.id));
+  }
+
+  if (percent && percent < 100) {
+    const count = Math.ceil((targetUsers.length * Number(percent)) / 100);
+    targetUsers = targetUsers.sort(() => Math.random() - 0.5).slice(0, count);
+  }
+
+  const created = [];
+  for (const user of targetUsers) {
+    const [d] = await db
+      .insert(discountsTable)
+      .values({
+        code: generateCode(),
+        type,
+        value: String(value),
+        userId: user.id,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      })
+      .returning();
+    created.push(d);
+  }
+
+  return res.status(201).json({ sent: created.length, discounts: created });
 });
 
 router.get("/:id", async (req, res) => {

@@ -7,19 +7,22 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Eye, ShoppingBag } from "lucide-react";
+import { Search, Eye, ShoppingBag, Download } from "lucide-react";
 
 const PAGE_SIZE = 20;
 
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending_payment: { label: "در انتظار پرداخت", color: "bg-yellow-500/20 text-yellow-400 border-yellow-400/30" },
-  preparing: { label: "در حال آماده‌سازی", color: "bg-blue-500/20 text-blue-400 border-blue-400/30" },
+  processing: { label: "در حال پردازش", color: "bg-blue-500/20 text-blue-400 border-blue-400/30" },
   shipped: { label: "ارسال شده", color: "bg-green-500/20 text-green-400 border-green-400/30" },
+  preparing: { label: "در حال آماده‌سازی", color: "bg-blue-500/20 text-blue-400 border-blue-400/30" },
 };
 
 export function OrdersPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
 
   const params = {
@@ -27,6 +30,8 @@ export function OrdersPage() {
     limit: PAGE_SIZE,
     ...(search ? { search } : {}),
     ...(status !== "all" ? { status } : {}),
+    ...(dateFrom ? { dateFrom } : {}),
+    ...(dateTo ? { dateTo } : {}),
   };
 
   const { data, isLoading } = useListOrders(params, {
@@ -35,11 +40,25 @@ export function OrdersPage() {
 
   const totalPages = data?.totalPages || 1;
 
+  function handleExport() {
+    const qs = new URLSearchParams();
+    if (status !== "all") qs.set("status", status);
+    if (dateFrom) qs.set("dateFrom", dateFrom);
+    if (dateTo) qs.set("dateTo", dateTo);
+    window.open(`/api/orders/export?${qs.toString()}`, "_blank");
+  }
+
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">سفارشات</h1>
-        <p className="text-muted-foreground text-sm">مدیریت و پیگیری سفارشات</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">سفارشات</h1>
+          <p className="text-muted-foreground text-sm">مدیریت و پیگیری سفارشات</p>
+        </div>
+        <Button variant="outline" size="sm" className="gap-2" onClick={handleExport}>
+          <Download className="h-4 w-4" />
+          خروجی CSV
+        </Button>
       </div>
 
       {/* Filters */}
@@ -55,16 +74,43 @@ export function OrdersPage() {
             />
           </div>
           <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-            <SelectTrigger className="w-full sm:w-56">
+            <SelectTrigger className="w-full sm:w-52">
               <SelectValue placeholder="وضعیت" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه وضعیت‌ها</SelectItem>
               <SelectItem value="pending_payment">در انتظار پرداخت</SelectItem>
-              <SelectItem value="preparing">در حال آماده‌سازی</SelectItem>
+              <SelectItem value="processing">در حال پردازش</SelectItem>
               <SelectItem value="shipped">ارسال شده</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-3 mt-3">
+          <div className="flex items-center gap-2 flex-1">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">از تاریخ:</span>
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+              className="h-8 text-sm"
+              dir="ltr"
+            />
+          </div>
+          <div className="flex items-center gap-2 flex-1">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">تا تاریخ:</span>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+              className="h-8 text-sm"
+              dir="ltr"
+            />
+          </div>
+          {(dateFrom || dateTo) && (
+            <Button variant="ghost" size="sm" className="text-xs" onClick={() => { setDateFrom(""); setDateTo(""); }}>
+              پاک کردن تاریخ
+            </Button>
+          )}
         </div>
       </div>
 

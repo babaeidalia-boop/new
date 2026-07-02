@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -15,6 +15,8 @@ import { UsersPage } from "@/pages/users";
 import { UserDetailPage } from "@/pages/user-detail";
 import { LowStockPage } from "@/pages/low-stock";
 import { DiscountsPage } from "@/pages/discounts";
+import { LoginPage } from "@/pages/login";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { useEffect } from "react";
 
 const queryClient = new QueryClient();
@@ -28,71 +30,137 @@ function RtlSetup({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function ProtectedRoute({
+  children,
+  allowedRoles,
+}: {
+  children: React.ReactNode;
+  allowedRoles?: string[];
+}) {
+  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+
+  useEffect(() => {
+    if (!loading && !user) navigate("/login");
+  }, [user, loading, navigate]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="h-8 w-8 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) return null;
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-muted-foreground">
+        <span className="text-4xl">🔒</span>
+        <p>دسترسی به این صفحه مجاز نیست</p>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
+const SUPER = ["super_admin"];
+const BOTH = ["super_admin", "order_admin"];
+
 function Router() {
   return (
     <Switch>
       <Route path="/">
         <Redirect to="/admin/dashboard" />
       </Route>
+      <Route path="/login">
+        <LoginPage />
+      </Route>
       <Route path="/admin/dashboard">
-        <AdminLayout>
-          <DashboardPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <DashboardPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/products/new">
-        <AdminLayout>
-          <ProductFormPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <ProductFormPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/products/:id">
-        <AdminLayout>
-          <ProductFormPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <ProductFormPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/products">
-        <AdminLayout>
-          <ProductsPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <ProductsPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/categories">
-        <AdminLayout>
-          <CategoriesPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={SUPER}>
+          <AdminLayout>
+            <CategoriesPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/sizes">
-        <AdminLayout>
-          <SizesPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={SUPER}>
+          <AdminLayout>
+            <SizesPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/orders/:id">
-        <AdminLayout>
-          <OrderDetailPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <OrderDetailPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/orders">
-        <AdminLayout>
-          <OrdersPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <OrdersPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/users/:id">
-        <AdminLayout>
-          <UserDetailPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={SUPER}>
+          <AdminLayout>
+            <UserDetailPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/users">
-        <AdminLayout>
-          <UsersPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={SUPER}>
+          <AdminLayout>
+            <UsersPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/low-stock">
-        <AdminLayout>
-          <LowStockPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={BOTH}>
+          <AdminLayout>
+            <LowStockPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/admin/discounts">
-        <AdminLayout>
-          <DiscountsPage />
-        </AdminLayout>
+        <ProtectedRoute allowedRoles={SUPER}>
+          <AdminLayout>
+            <DiscountsPage />
+          </AdminLayout>
+        </ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>
@@ -104,9 +172,11 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RtlSetup>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
+          <AuthProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+          </AuthProvider>
         </RtlSetup>
         <Toaster />
       </TooltipProvider>

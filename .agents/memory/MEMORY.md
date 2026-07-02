@@ -1,0 +1,2 @@
+- [Auth implementation](auth-impl.md) — crypto.scrypt (no bcrypt), express-session + SESSION_SECRET, roles: super_admin/order_admin/customer
+- [Port management](port-mgmt.md) — fuser -k alone doesn't work; must find PID via /proc/net/tcp inode lookup then kill -9

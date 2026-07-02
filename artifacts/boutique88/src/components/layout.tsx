@@ -1,6 +1,7 @@
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useGetCategoryTree } from "@workspace/api-client-react";
+import { useAuth } from "@/lib/auth";
 import {
   LayoutDashboard,
   Package,
@@ -11,7 +12,9 @@ import {
   AlertTriangle,
   Ticket,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  ShieldCheck,
+  UserCog,
 } from "lucide-react";
 import {
   Sidebar,
@@ -31,6 +34,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,31 +46,35 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const menuItems = [
-  { icon: LayoutDashboard, label: "داشبورد", href: "/admin/dashboard" },
-  { icon: Package, label: "محصولات", href: "/admin/products" },
-  { icon: Tags, label: "دسته‌بندی‌ها", href: "/admin/categories" },
-  { icon: Ruler, label: "سایزها", href: "/admin/sizes" },
-  { icon: ShoppingCart, label: "سفارشات", href: "/admin/orders" },
-  { icon: Users, label: "کاربران", href: "/admin/users" },
-  { icon: AlertTriangle, label: "موجودی کم", href: "/admin/low-stock" },
-  { icon: Ticket, label: "تخفیف‌ها", href: "/admin/discounts" },
+const ALL_MENU = [
+  { icon: LayoutDashboard, label: "داشبورد", href: "/admin/dashboard", roles: ["super_admin", "order_admin"] },
+  { icon: Package, label: "محصولات", href: "/admin/products", roles: ["super_admin", "order_admin"] },
+  { icon: Tags, label: "دسته‌بندی‌ها", href: "/admin/categories", roles: ["super_admin"] },
+  { icon: Ruler, label: "سایزها", href: "/admin/sizes", roles: ["super_admin"] },
+  { icon: ShoppingCart, label: "سفارشات", href: "/admin/orders", roles: ["super_admin", "order_admin"] },
+  { icon: Users, label: "کاربران", href: "/admin/users", roles: ["super_admin"] },
+  { icon: AlertTriangle, label: "موجودی کم", href: "/admin/low-stock", roles: ["super_admin", "order_admin"] },
+  { icon: Ticket, label: "تخفیف‌ها", href: "/admin/discounts", roles: ["super_admin"] },
 ];
 
+const ROLE_BADGE: Record<string, { label: string; icon: typeof ShieldCheck; color: string }> = {
+  super_admin: { label: "سوپر ادمین", icon: ShieldCheck, color: "text-amber-400 border-amber-400/30 bg-amber-400/10" },
+  order_admin: { label: "مدیر سفارش", icon: UserCog, color: "text-blue-400 border-blue-400/30 bg-blue-400/10" },
+};
+
 export function AdminLayout({ children }: { children: ReactNode }) {
-  const [location, navigate] = useLocation();
+  const [location] = useLocation();
   const { data: categoryTree } = useGetCategoryTree();
+  const { user, logout } = useAuth();
   const [logoutOpen, setLogoutOpen] = useState(false);
 
-  function handleLogout() {
-    localStorage.removeItem("boutique88_session");
-    navigate("/admin/dashboard");
-    window.location.reload();
-  }
+  const menuItems = ALL_MENU.filter((i) => !user || i.roles.includes(user.role));
 
   const currentLabel = menuItems.find(
     (i) => location === i.href || (location.startsWith(i.href + "/") && i.href !== "/admin/dashboard")
   )?.label || "داشبورد";
+
+  const roleMeta = user ? ROLE_BADGE[user.role] : null;
 
   return (
     <SidebarProvider>
@@ -74,7 +82,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         {/* Sidebar */}
         <Sidebar side="right" variant="sidebar" className="border-l border-border bg-sidebar h-screen sticky top-0">
           <SidebarHeader className="h-16 flex items-center px-6 border-b border-border">
-            <h1 className="text-xl font-bold text-primary tracking-tight">Boutique88</h1>
+            <h1 className="text-xl font-bold text-amber-400 tracking-tight">Boutique88</h1>
           </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
@@ -135,15 +143,21 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
           <SidebarFooter className="border-t border-border p-4">
             <div className="flex items-center gap-3">
-              <Avatar className="h-9 w-9 border border-border">
-                <AvatarFallback className="bg-primary/20 text-primary text-xs font-bold">آدمین</AvatarFallback>
+              <Avatar className="h-9 w-9 border border-border flex-shrink-0">
+                <AvatarFallback className="bg-amber-500/20 text-amber-400 text-xs font-bold">
+                  {user?.name?.charAt(0) || "؟"}
+                </AvatarFallback>
               </Avatar>
               <div className="flex flex-col flex-1 min-w-0">
-                <span className="text-sm font-medium truncate">مدیر سیستم</span>
-                <span className="text-xs text-muted-foreground truncate">admin@boutique88.ir</span>
+                <span className="text-sm font-medium truncate">{user?.name || "—"}</span>
+                {roleMeta && (
+                  <Badge variant="outline" className={`text-xs w-fit mt-0.5 px-1.5 py-0 h-4 ${roleMeta.color}`}>
+                    {roleMeta.label}
+                  </Badge>
+                )}
               </div>
               <button
-                className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded-md hover:bg-destructive/10"
+                className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded-md hover:bg-destructive/10 flex-shrink-0"
                 onClick={() => setLogoutOpen(true)}
                 title="خروج از حساب"
               >
@@ -175,7 +189,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>انصراف</AlertDialogCancel>
-            <AlertDialogAction onClick={handleLogout} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction
+              onClick={() => { setLogoutOpen(false); logout(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               خروج
             </AlertDialogAction>
           </AlertDialogFooter>
